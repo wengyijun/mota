@@ -200,7 +200,7 @@
   <div class="container">
     <div class="header">
       <h1>潮纺智搭 · 虚拟试衣工作台</h1>
-      <p>静态前端托管于 Render，通过 Render 中转服务转发试衣请求至魔搭推理后端</p>
+      <p>静态前端通过 Render 中转服务（mota-ge6g.onrender.com）转发试衣请求至魔搭推理后端</p>
     </div>
 
     <!-- 1. 服务地址配置 -->
@@ -212,7 +212,7 @@
           <input
             id="relayUrlInput"
             type="text"
-            placeholder="https://你的服务名.onrender.com"
+            placeholder="https://mota-ge6g.onrender.com"
           />
         </div>
         <div class="row" style="padding-top: 20px;">
@@ -314,14 +314,14 @@
     <!-- 4. 状态与结果 -->
     <div class="card">
       <div class="card-title">运行状态与换装结果</div>
-      <div class="status-box" id="statusBox">准备就绪。请先确认 Render 中转服务地址，再上传图片开始换装。</div>
+      <div class="status-box" id="statusBox">准备就绪。正在连接 Render 中转服务...</div>
       <div class="result-grid" id="resultGrid"></div>
     </div>
   </div>
 
   <script>
     const RELAY_STORAGE_KEY = "chaofang_relay_url";
-    const DEFAULT_RELAY_URL = "https://chaofang-vton-relay.onrender.com";
+    const DEFAULT_RELAY_URL = "https://mota-ge6g.onrender.com";
 
     const relayUrlInput = document.getElementById("relayUrlInput");
     const targetUrlInput = document.getElementById("targetUrlInput");
@@ -398,11 +398,34 @@
     bindImagePreview(personFileInput, personPreview, personPlaceholder, document.getElementById("personDropzone"));
     bindImagePreview(garmentFileInput, garmentPreview, garmentPlaceholder, document.getElementById("garmentDropzone"));
 
+    async function refreshTargetFromRelay(showSuccessMessage = false) {
+      const base = getRelayBase();
+      try {
+        const res = await fetch(`${base}/api/config/target`);
+        const data = await res.json();
+        if (res.ok && data.targetBaseUrl) {
+          targetUrlInput.value = data.targetBaseUrl;
+          if (showSuccessMessage) {
+            setStatus("已获取当前中转目标地址:\n" + JSON.stringify(data, null, 2));
+          } else {
+            setStatus(`就绪。当前中转服务: ${base}\n当前魔搭目标: ${data.targetBaseUrl}`);
+          }
+        }
+      } catch (err) {
+        if (showSuccessMessage) {
+          setStatus("读取中转目标地址失败:\n" + (err.message || String(err)));
+        } else {
+          setStatus(`就绪。中转服务: ${base}（等待检查状态或首次唤醒）`);
+        }
+      }
+    }
+
     saveRelayBtn.addEventListener("click", () => {
       const clean = getRelayBase();
       localStorage.setItem(RELAY_STORAGE_KEY, clean);
       relayUrlInput.value = clean;
       setStatus("已保存 Render 中转地址: " + clean);
+      refreshTargetFromRelay(false);
     });
 
     checkHealthBtn.addEventListener("click", async () => {
@@ -423,11 +446,12 @@
 
     syncTargetBtn.addEventListener("click", async () => {
       const base = getRelayBase();
-      const targetUrl = (targetUrlInput.value || "").trim();
+      const targetUrl = (targetUrlInput.value || "").trim().replace(/\/+$/, "");
       if (!targetUrl) {
         setStatus("请先填写魔搭推理后端地址。");
         return;
       }
+      targetUrlInput.value = targetUrl;
       setStatus("正在向 Render 中转服务同步魔搭地址...");
       try {
         const res = await fetch(`${base}/api/config/target`, {
@@ -545,6 +569,8 @@
         startTryonBtn.disabled = false;
       }
     });
+
+    refreshTargetFromRelay(false);
   </script>
 </body>
 </html>
