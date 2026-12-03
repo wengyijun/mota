@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>潮纺智搭 · 虚拟试衣工作台</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --secondary: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .header {
+      margin-bottom: 18px;
+    }
+    .header h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+    }
+    .header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .col {
+      flex: 1;
+      min-width: 260px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #1e293b;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+    .dropzone {
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+      background: #f8fafc;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: #fff7ed;
+    }
+    .preview-box {
+      margin-top: 10px;
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      display: none;
+    }
+    .preview-placeholder {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .checkbox-row {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .checkbox-row input {
+      width: auto;
+      margin: 0;
+    }
+    .checkbox-row label {
+      margin: 0;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--secondary);
+    }
+    button:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--accent);
+      padding: 12px 24px;
+      font-size: 15px;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .status-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 64px;
+    }
+    .result-grid {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+    }
+    .result-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fafafa;
+      text-align: center;
+    }
+    .result-card img {
+      max-width: 100%;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto 8px;
+    }
+    .result-card a {
+      font-size: 13px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>潮纺智搭 · 虚拟试衣工作台</h1>
+      <p>静态前端托管于 Render，通过 Render 中转服务转发试衣请求至魔搭推理后端</p>
+    </div>
+
+    <!-- 1. 服务地址配置 -->
+    <div class="card">
+      <div class="card-title">服务地址设置</div>
+      <div class="row" style="margin-bottom: 12px;">
+        <div class="col">
+          <label for="relayUrlInput">Render 中转服务地址（固定入口）</label>
+          <input
+            id="relayUrlInput"
+            type="text"
+            placeholder="https://你的服务名.onrender.com"
+          />
+        </div>
+        <div class="row" style="padding-top: 20px;">
+          <button type="button" id="saveRelayBtn">保存中转地址</button>
+          <button type="button" id="checkHealthBtn">检查中转状态</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label for="targetUrlInput">当前魔搭推理后端地址（DSW 重启后变化可在此同步）</label>
+          <input
+            id="targetUrlInput"
+            type="text"
+            value="https://2451224-proxy-7860.dsw-gateway-cn-hangzhou.data.aliyun.com"
+          />
+        </div>
+        <div class="row" style="padding-top: 20px;">
+          <button type="button" id="syncTargetBtn">同步更新魔搭地址</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 图片上传 -->
+    <div class="card">
+      <div class="card-title">上传试衣素材</div>
+      <div class="row" style="align-items: stretch;">
+        <div class="col">
+          <div class="dropzone" id="personDropzone">
+            <label for="personFileInput">人物图</label>
+            <input id="personFileInput" type="file" accept="image/*" />
+            <div class="preview-box">
+              <span class="preview-placeholder" id="personPlaceholder">选择或拖拽人物图片</span>
+              <img id="personPreview" alt="人物图预览" />
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="dropzone" id="garmentDropzone">
+            <label for="garmentFileInput">服装图 / 人物图</label>
+            <input id="garmentFileInput" type="file" accept="image/*" />
+            <div class="preview-box">
+              <span class="preview-placeholder" id="garmentPlaceholder">选择或拖拽服装图片</span>
+              <img id="garmentPreview" alt="服装图预览" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 推理参数 -->
+    <div class="card">
+      <div class="card-title">换装参数</div>
+      <div class="params-grid">
+        <div>
+          <label for="categorySelect">Category 类别</label>
+          <select id="categorySelect">
+            <option value="tops" selected>tops（上装）</option>
+            <option value="bottoms">bottoms（下装）</option>
+            <option value="one-pieces">one-pieces（连身/全套）</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="garmentTypeSelect">服装图类型</label>
+          <select id="garmentTypeSelect">
+            <option value="model" selected>model（模特/穿着图）</option>
+            <option value="flat-lay">flat-lay（平铺图）</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="seedInput">seed 随机种子（-1 为随机）</label>
+          <input id="seedInput" type="number" value="42" step="1" />
+        </div>
+
+        <div>
+          <label for="timestepsInput">num_timesteps 采样步数</label>
+          <input id="timestepsInput" type="number" value="20" min="5" max="80" step="1" />
+        </div>
+
+        <div>
+          <label for="guidanceInput">guidance_scale 引导强度</label>
+          <input id="guidanceInput" type="number" value="1.5" min="1" max="5" step="0.1" />
+        </div>
+      </div>
+
+      <div class="checkbox-row">
+        <input id="segFreeCheckbox" type="checkbox" checked />
+        <label for="segFreeCheckbox">segmentation_free（保留人体特征，可能降低颜色还原）</label>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <button type="button" class="primary" id="startTryonBtn">开始换装</button>
+      </div>
+    </div>
+
+    <!-- 4. 状态与结果 -->
+    <div class="card">
+      <div class="card-title">运行状态与换装结果</div>
+      <div class="status-box" id="statusBox">准备就绪。请先确认 Render 中转服务地址，再上传图片开始换装。</div>
+      <div class="result-grid" id="resultGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    const RELAY_STORAGE_KEY = "chaofang_relay_url";
+    const DEFAULT_RELAY_URL = "https://chaofang-vton-relay.onrender.com";
+
+    const relayUrlInput = document.getElementById("relayUrlInput");
+    const targetUrlInput = document.getElementById("targetUrlInput");
+    const saveRelayBtn = document.getElementById("saveRelayBtn");
+    const checkHealthBtn = document.getElementById("checkHealthBtn");
+    const syncTargetBtn = document.getElementById("syncTargetBtn");
+
+    const personFileInput = document.getElementById("personFileInput");
+    const garmentFileInput = document.getElementById("garmentFileInput");
+    const personPreview = document.getElementById("personPreview");
+    const garmentPreview = document.getElementById("garmentPreview");
+    const personPlaceholder = document.getElementById("personPlaceholder");
+    const garmentPlaceholder = document.getElementById("garmentPlaceholder");
+
+    const categorySelect = document.getElementById("categorySelect");
+    const garmentTypeSelect = document.getElementById("garmentTypeSelect");
+    const seedInput = document.getElementById("seedInput");
+    const timestepsInput = document.getElementById("timestepsInput");
+    const guidanceInput = document.getElementById("guidanceInput");
+    const segFreeCheckbox = document.getElementById("segFreeCheckbox");
+
+    const startTryonBtn = document.getElementById("startTryonBtn");
+    const statusBox = document.getElementById("statusBox");
+    const resultGrid = document.getElementById("resultGrid");
+
+    function getRelayBase() {
+      return (relayUrlInput.value || DEFAULT_RELAY_URL).trim().replace(/\/+$/, "");
+    }
+
+    function setStatus(text) {
+      statusBox.textContent = text;
+    }
+
+    relayUrlInput.value = localStorage.getItem(RELAY_STORAGE_KEY) || DEFAULT_RELAY_URL;
+
+    function bindImagePreview(inputEl, imgEl, placeholderEl, dropzoneEl) {
+      function showFile(file) {
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        imgEl.src = url;
+        imgEl.style.display = "block";
+        placeholderEl.style.display = "none";
+      }
+
+      inputEl.addEventListener("change", () => {
+        showFile(inputEl.files[0]);
+      });
+
+      ["dragenter", "dragover"].forEach((evtName) => {
+        dropzoneEl.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropzoneEl.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((evtName) => {
+        dropzoneEl.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropzoneEl.classList.remove("dragover");
+        });
+      });
+
+      dropzoneEl.addEventListener("drop", (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file && file.type.startsWith("image/")) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          inputEl.files = dt.files;
+          showFile(file);
+        }
+      });
+    }
+
+    bindImagePreview(personFileInput, personPreview, personPlaceholder, document.getElementById("personDropzone"));
+    bindImagePreview(garmentFileInput, garmentPreview, garmentPlaceholder, document.getElementById("garmentDropzone"));
+
+    saveRelayBtn.addEventListener("click", () => {
+      const clean = getRelayBase();
+      localStorage.setItem(RELAY_STORAGE_KEY, clean);
+      relayUrlInput.value = clean;
+      setStatus("已保存 Render 中转地址: " + clean);
+    });
+
+    checkHealthBtn.addEventListener("click", async () => {
+      const base = getRelayBase();
+      localStorage.setItem(RELAY_STORAGE_KEY, base);
+      setStatus("正在检查 Render 中转服务状态（若刚从休眠唤醒可能需要几十秒）...\n" + base + "/health");
+      try {
+        const res = await fetch(`${base}/health`);
+        const data = await res.json();
+        if (data.targetBaseUrl) {
+          targetUrlInput.value = data.targetBaseUrl;
+        }
+        setStatus("中转服务在线:\n" + JSON.stringify(data, null, 2));
+      } catch (err) {
+        setStatus("中转服务连接失败:\n" + (err.message || String(err)));
+      }
+    });
+
+    syncTargetBtn.addEventListener("click", async () => {
+      const base = getRelayBase();
+      const targetUrl = (targetUrlInput.value || "").trim();
+      if (!targetUrl) {
+        setStatus("请先填写魔搭推理后端地址。");
+        return;
+      }
+      setStatus("正在向 Render 中转服务同步魔搭地址...");
+      try {
+        const res = await fetch(`${base}/api/config/target`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ targetUrl }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        setStatus("同步成功:\n" + JSON.stringify(data, null, 2));
+      } catch (err) {
+        setStatus("同步魔搭地址失败:\n" + (err.message || String(err)));
+      }
+    });
+
+    function renderResultImage(src, labelText = "换装结果") {
+      const card = document.createElement("div");
+      card.className = "result-card";
+
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = labelText;
+
+      const link = document.createElement("a");
+      link.href = src;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "在新窗口查看大图";
+
+      card.appendChild(img);
+      card.appendChild(link);
+      resultGrid.appendChild(card);
+    }
+
+    startTryonBtn.addEventListener("click", async () => {
+      const personFile = personFileInput.files[0];
+      const garmentFile = garmentFileInput.files[0];
+      if (!personFile || !garmentFile) {
+        setStatus("请先同时选择「人物图」和「服装图 / 人物图」。");
+        return;
+      }
+
+      const base = getRelayBase();
+      localStorage.setItem(RELAY_STORAGE_KEY, base);
+      const endpoint = `${base}/api/tryon`;
+
+      const formData = new FormData();
+      formData.append("person_image", personFile);
+      formData.append("garment_image", garmentFile);
+      formData.append("category", categorySelect.value);
+      formData.append("garment_photo_type", garmentTypeSelect.value);
+      formData.append("seed", String(seedInput.value ?? 42));
+      formData.append("num_timesteps", String(timestepsInput.value ?? 20));
+      formData.append("guidance_scale", String(guidanceInput.value ?? 1.5));
+      formData.append("segmentation_free", String(segFreeCheckbox.checked));
+
+      startTryonBtn.disabled = true;
+      resultGrid.innerHTML = "";
+      const startedAt = Date.now();
+      setStatus(`已提交试衣任务，正在通过 Render 中转请求魔搭推理...\n接口: ${endpoint}`);
+
+      const timer = setInterval(() => {
+        const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+        setStatus(`推理进行中（已耗时 ${elapsed}s，纯 CPU 推理耗时较长，请耐心等待）...\n接口: ${endpoint}`);
+      }, 3000);
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          body: formData,
+        });
+        clearInterval(timer);
+
+        const contentType = res.headers.get("content-type") || "";
+        if (!res.ok) {
+          const errBody = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errBody}`);
+        }
+
+        if (contentType.startsWith("image/")) {
+          const blob = await res.blob();
+          const objUrl = URL.createObjectURL(blob);
+          renderResultImage(objUrl, "换装结果");
+          setStatus(`换装完成（总耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s）。`);
+          return;
+        }
+
+        const data = await res.json();
+        const targetForFiles = (data.relayTargetBaseUrl || targetUrlInput.value || "").replace(/\/+$/, "");
+        const urls = [];
+
+        if (Array.isArray(data.download_urls)) {
+          data.download_urls.forEach((u) => {
+            urls.push(u.startsWith("http") ? u : `${targetForFiles}${u}`);
+          });
+        } else if (data.image_url || data.url) {
+          const rawUrl = data.image_url || data.url;
+          urls.push(rawUrl.startsWith("http") ? rawUrl : `${targetForFiles}${rawUrl}`);
+        }
+
+        urls.forEach((u, idx) => renderResultImage(u, `结果 ${idx + 1}`));
+        setStatus(
+          `换装完成（总耗时 ${((Date.now() - startedAt) / 1000).toFixed(1)}s）:\n` +
+          JSON.stringify(data, null, 2)
+        );
+      } catch (err) {
+        clearInterval(timer);
+        setStatus(
+          "换装请求失败:\n" +
+          (err && err.message ? err.message : String(err))
+        );
+      } finally {
+        startTryonBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
