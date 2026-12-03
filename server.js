@@ -25,12 +25,10 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-// 根路径直接返回潮纺智搭虚拟试衣工作台 index.html
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// 健康检查接口
 app.get("/health", (req, res) => {
   res.json({
     status: "ok",
@@ -40,7 +38,6 @@ app.get("/health", (req, res) => {
   });
 });
 
-// 查询当前魔搭推理后端地址
 app.get("/api/config/target", (req, res) => {
   res.json({
     code: 0,
@@ -48,7 +45,6 @@ app.get("/api/config/target", (req, res) => {
   });
 });
 
-// 动态更新魔搭推理后端地址
 app.post("/api/config/target", (req, res) => {
   const { targetUrl } = req.body || {};
   if (!targetUrl || typeof targetUrl !== "string" || !targetUrl.trim()) {
@@ -65,7 +61,6 @@ app.post("/api/config/target", (req, res) => {
   });
 });
 
-// 试衣请求中转接口
 app.post(
   "/api/tryon",
   upload.fields([
@@ -139,7 +134,8 @@ app.post(
           code: upstreamRes.status,
           error: "魔搭后端返回错误",
           targetUrl: forwardUrl,
-          detail: errText,
+          contentType,
+          detail: errText.slice(0, 500),
         });
       }
 
@@ -149,11 +145,22 @@ app.post(
         return res.send(Buffer.from(arrBuf));
       }
 
-      const jsonData = await upstreamRes.json();
-      return res.json({
-        ...jsonData,
-        relayTargetBaseUrl: targetBaseUrl,
-      });
+      const rawText = await upstreamRes.text();
+      try {
+        const jsonData = JSON.parse(rawText);
+        return res.json({
+          ...jsonData,
+          relayTargetBaseUrl: targetBaseUrl,
+        });
+      } catch {
+        return res.status(502).json({
+          code: 502,
+          error: "魔搭后端返回的不是 JSON（可能命中了网关页面或未启动 API 服务）",
+          targetUrl: forwardUrl,
+          contentType,
+          detail: rawText.slice(0, 500),
+        });
+      }
     } catch (err) {
       const isTimeout = err && err.name === "AbortError";
       return res.status(isTimeout ? 504 : 502).json({
