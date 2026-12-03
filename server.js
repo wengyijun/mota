@@ -1,31 +1,34 @@
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 
-// 内存中保存当前魔搭推理后端地址（可通过环境变量或 /api/config/target 动态更新）
 let targetBaseUrl = (
   process.env.TARGET_VTON_URL ||
   "https://2451224-proxy-7860.dsw-gateway-cn-hangzhou.data.aliyun.com"
 ).replace(/\/+$/, "");
 
-// 可选：若后端接口需要鉴权 Token，可在 Render 环境变量里配置
 const targetApiKey = process.env.TARGET_API_KEY || "";
-
-// 单次推理在 CPU 环境下可能耗时较长，设置较宽松的请求与响应超时（毫秒，默认 20 分钟）
 const REQUEST_TIMEOUT_MS = Number(process.env.REQUEST_TIMEOUT_MS || 20 * 60 * 1000);
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 20 * 1024 * 1024, // 单张图片最大 20MB
+    fileSize: 20 * 1024 * 1024,
   },
 });
 
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
+app.use(express.static(path.join(__dirname, "public")));
+
+// 根路径直接返回潮纺智搭虚拟试衣工作台 index.html
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
 // 健康检查接口
 app.get("/health", (req, res) => {
@@ -37,7 +40,7 @@ app.get("/health", (req, res) => {
   });
 });
 
-// 查看当前转发目标地址
+// 查询当前魔搭推理后端地址
 app.get("/api/config/target", (req, res) => {
   res.json({
     code: 0,
@@ -45,7 +48,7 @@ app.get("/api/config/target", (req, res) => {
   });
 });
 
-// 动态更新魔搭推理后端地址（DSW 重启后地址变化时可直接调用更新）
+// 动态更新魔搭推理后端地址
 app.post("/api/config/target", (req, res) => {
   const { targetUrl } = req.body || {};
   if (!targetUrl || typeof targetUrl !== "string" || !targetUrl.trim()) {
@@ -62,7 +65,7 @@ app.post("/api/config/target", (req, res) => {
   });
 });
 
-// 试衣请求中转接口：接收人物图、服装图与参数，转发至魔搭后端 /api/tryon
+// 试衣请求中转接口
 app.post(
   "/api/tryon",
   upload.fields([
@@ -101,7 +104,6 @@ app.post(
         garmentFile.originalname || "garment.jpg"
       );
 
-      // 透传类别及可选推理参数
       const fieldsToForward = [
         "category",
         "garment_photo_type",
@@ -141,14 +143,12 @@ app.post(
         });
       }
 
-      // 若上游直接返回二进制图片，则原样回传图片
       if (contentType.startsWith("image/")) {
         const arrBuf = await upstreamRes.arrayBuffer();
         res.setHeader("Content-Type", contentType);
         return res.send(Buffer.from(arrBuf));
       }
 
-      // 若上游返回 JSON，附带中转服务地址信息后回传
       const jsonData = await upstreamRes.json();
       return res.json({
         ...jsonData,
